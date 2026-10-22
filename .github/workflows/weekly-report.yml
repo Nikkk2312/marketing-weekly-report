@@ -1,0 +1,45 @@
+name: Weekly marketing report
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"   # every Monday 04:00 UTC, after the week closes
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Test
+        run: python -m pytest -q
+
+      # The sample data covers 21 Sep to 18 Oct 2026, so the job builds that
+      # week. Drop --week-ending to report on the last complete week of your
+      # own exports.
+      - name: Build the report from the sample data
+        run: |
+          python -m weekly_report build \
+            --google samples/google_ads.csv \
+            --linkedin samples/linkedin.csv \
+            --enquiries samples/enquiries.csv \
+            --week-ending 2026-10-18 \
+            --out out
+
+      - name: Show the Markdown in the job log
+        run: cat out/report.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weekly-report
+          path: |
+            out/*.pptx
+            out/report.md
+          retention-days: 60

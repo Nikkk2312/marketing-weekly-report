@@ -1,0 +1,80 @@
+# Metric definitions for marketing-weekly-report.
+# Everything the report counts is defined here, so two people running it get
+# the same numbers. Change the lists, not the code.
+
+brand_line: "Kestrel Systems (fictional sample data)"
+currency: USD
+currency_symbol: "$"
+rounding: 0              # decimal places for money
+
+# Only campaigns whose name starts with one of these are counted.
+# Leave the list empty to count everything in the export.
+campaigns_in_scope:
+  - "Search - Fleet maintenance software"
+  - "Search - Competitor switch"
+  - "LinkedIn - Fleet directors"
+  - "LinkedIn - Case study retargeting"
+
+# How a source value in enquiries.csv is shown in the report.
+sources:
+  google_ads: Google Ads
+  linkedin_ads: LinkedIn
+  website: Website
+  referral: Referral
+
+# A genuine enquiry is a buyer role asking about what we sell.
+genuine_enquiry:
+  # The message must mention at least one of these (whole words, any case).
+  message_must_mention_any:
+    - fleet
+    - maintenance
+    - vehicles
+    - trucks
+    - demo
+    - pricing
+    - quote
+    - software
+    - trial
+    - inspection
+    - downtime
+  # Any of these in the message and it is not counted, whatever else is true.
+  message_reject_if_any:
+    - job
+    - jobs
+    - internship
+    - resume
+    - cv
+    - vacancy
+    - hiring
+    - guest post
+    - backlink
+    - seo services
+    - link exchange
+    - partnership proposal
+    - our agency
+    - we can help you
+    - student
+    - assignment
+  # The designation must contain one of these words.
+  designation_required: true
+  designation_allowlist:
+    - vp
+    - vice president
+    - director
+    - head
+    - chief
+    - ceo
+    - coo
+    - cto
+    - cfo
+    - founder
+    - owner
+    - manager
+    - lead
+    - president
+    - supervisor
+    - controller
+
+# Standing items for the next week slide. Rule based items are added after these.
+next_week:
+  - "Send the weekly numbers to sales by Monday noon."

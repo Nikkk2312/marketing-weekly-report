@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "marketing-weekly-report"
+version = "0.1.0"
+description = "Ad platform CSV exports in, six slide weekly deck and Markdown out, with metric definitions in config"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Niket Jain"}]
+dependencies = ["pyyaml>=6.0", "python-pptx>=1.0", "requests>=2.31"]
+
+[project.scripts]
+weekly-report = "weekly_report.cli:main"
+
+[tool.setuptools]
+packages = ["weekly_report"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
