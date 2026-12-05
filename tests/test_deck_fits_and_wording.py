@@ -87,6 +87,13 @@ def test_per_campaign_bullets_are_capped_so_the_slide_does_not_overflow(definiti
     assert "Do the same check on the 22 other campaigns where cost per click is up a quarter or more." in report["next_week"]
 
 
+def test_file_properties_describe_the_report_not_the_blank_template(definitions):
+    properties = build_presentation(busy_week(definitions, campaigns=1, enquiries=1)).core_properties
+    assert properties.title == "Weekly marketing report, 12 Oct to 18 Oct 2026"
+    assert properties.author == properties.last_modified_by == "marketing-weekly-report"
+    assert properties.comments == "" and properties.created.year >= 2026
+
+
 def test_fit_lines_shrinks_the_type_then_trims_the_list():
     few = ["Short line."] * 4
     assert fit_lines(few, 5.0) == (18, few)

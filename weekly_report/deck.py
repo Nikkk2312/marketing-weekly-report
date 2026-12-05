@@ -10,6 +10,7 @@ The full detail is always in report.md.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 
 from pptx import Presentation
@@ -178,6 +179,13 @@ def build_presentation(report: dict):
     prs.slide_height = SLIDE_H
     d = report["definitions"]
     money = report["fmt_money"]
+
+    # The blank template carries its maker's name and a 2013 date in the file properties. Say what this file is instead.
+    properties = prs.core_properties
+    properties.title = f"Weekly marketing report, {report['week_label']}"
+    properties.author = properties.last_modified_by = "marketing-weekly-report"
+    properties.comments = ""
+    properties.created = properties.modified = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
 
     # 1 Title
     s = _slide(prs)
