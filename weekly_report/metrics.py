@@ -94,6 +94,8 @@ def change_words(now: float, before: float, what: str, fmt=fmt_int) -> str:
         return f"{what} came to {fmt(now)}. Last week was zero, so there is no comparison."
     whole = whole_percent(pct)
     if whole == 0:
+        if fmt(before) != fmt(now):  # less than half a percent apart: show both numbers so "flat" is not read as "identical"
+            return f"{what} about flat week on week ({fmt(before)} to {fmt(now)})."
         return f"{what} stayed flat week on week ({fmt(now)})."
     direction = "up" if whole > 0 else "down"
     return f"{what} {direction} {abs(whole)}% ({fmt(before)} to {fmt(now)})."

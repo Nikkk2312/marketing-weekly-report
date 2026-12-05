@@ -119,6 +119,7 @@ def test_change_sentences():
     assert change_words(9663.40, 8091.52, "Google Ads spend", money) == "Google Ads spend up 19% ($8,092 to $9,663)."
     assert change_words(80, 100, "LinkedIn clicks") == "LinkedIn clicks down 20% (100 to 80)."
     assert change_words(100.2, 100, "LinkedIn clicks") == "LinkedIn clicks stayed flat week on week (100)."
+    assert change_words(3061.4, 3057.2, "LinkedIn spend", money) == "LinkedIn spend about flat week on week ($3,057 to $3,061)."
     assert change_words(50, 0, "Google Ads spend", money) == "Google Ads spend came to $50. Last week was zero, so there is no comparison."
     assert change_words(0, 0, "Google Ads spend", money) == "Google Ads spend: nothing this week or last week."
     assert change_words(0, 100, "Google Ads spend", money) == "Google Ads spend down 100% ($100 to $0)."
