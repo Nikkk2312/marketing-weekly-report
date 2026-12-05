@@ -4,4 +4,4 @@ Metric definitions live in config/definitions.yaml so the report cannot drift
 from week to week.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

@@ -2,7 +2,7 @@
 
 An enquiry is genuine when all three hold:
 1. the message has none of the reject words (job, resume, guest post ...)
-2. the message mentions at least one of the must-mention words (fleet, demo, pricing ...)
+2. the message mentions at least one of the must-mention words (fleet, demo, quote ...)
 3. the designation contains an allowlisted word (director, head, vp ...), when required
 """
 
