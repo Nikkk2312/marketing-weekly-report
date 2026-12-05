@@ -35,6 +35,8 @@ python -m pytest -q
 python -m weekly_report demo
 ```
 
+If pip answers `externally-managed-environment` (recent Ubuntu, Debian and Homebrew Python do), run `python3 -m venv .venv` and `source .venv/bin/activate` first, then repeat the pip line.
+
 The demo builds the report for the sample week and prints:
 
 ```
