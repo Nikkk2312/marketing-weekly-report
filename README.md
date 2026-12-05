@@ -171,6 +171,8 @@ Pass a different file with `--definitions`. The file is checked before anything 
 
 Set the key in your shell, or copy [.env.example](.env.example) to `.env` in the folder you run from. `ANTHROPIC_MODEL` and `GEMINI_MODEL` change the model without editing code.
 
+Those four names are the only ones read from `.env`. Every other line in the file is ignored and nothing is written to the environment, so a stray `.env` cannot change how the run behaves. A model name must be letters, digits, dots and hyphens. A key is never printed, not even inside an error from the service.
+
 Only computed facts are sent: the week, the spend sentences, the enquiry count, and campaign names with their totals. The raw CSVs and the names, companies and messages in the enquiries file never leave your machine. The slide subtitle names the model that drafted it, so a reader can tell.
 
 ## GitHub Actions

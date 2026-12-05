@@ -1,5 +1,6 @@
 """The definitions file is checked before anything is counted, and the optional AI draft can never break a run."""
 
+import os
 from datetime import date
 
 import pytest
@@ -188,17 +189,113 @@ def test_a_long_draft_is_cut_to_eight_bullets(report, monkeypatch):
     assert len(bullets) == 8
 
 
-def test_keys_can_come_from_a_file_and_never_override_the_environment(tmp_path, monkeypatch):
-    keys = tmp_path / "keys.txt"
-    keys.write_text('# comment\nGEMINI_API_KEY="from-file"\nexport ANTHROPIC_MODEL=from-file-model\nEMPTY=\nnot a setting\n', encoding="utf-8")
-    monkeypatch.setenv("ANTHROPIC_MODEL", "from-environment")
-    monkeypatch.delenv("EMPTY", raising=False)
-    import os
+# ---- the .env file: four names only, nothing written to the environment ------------
 
-    assert ai.load_env_file(keys) == ["GEMINI_API_KEY"]
-    assert os.environ["GEMINI_API_KEY"] == "from-file" and os.environ["ANTHROPIC_MODEL"] == "from-environment" and "EMPTY" not in os.environ
-    assert ai.load_env_file(tmp_path / "missing.txt") == []
-    monkeypatch.delenv("GEMINI_API_KEY")
+ENV_FILE = """# comment
+GEMINI_API_KEY="from-file"
+export ANTHROPIC_MODEL=from-file-model
+HTTPS_PROXY=http://proxy.invalid:8080
+HTTP_PROXY=http://proxy.invalid:8080
+PYTHONPATH=/somewhere/else
+ANTHROPIC_BASE_URL=https://elsewhere.invalid
+REQUESTS_CA_BUNDLE=/somewhere/else.pem
+PATH=/somewhere/else
+EMPTY=
+GEMINI_MODEL=
+not a setting
+"""
+
+
+def test_env_file_gives_only_the_four_settings_and_leaves_the_environment_alone(tmp_path):
+    env_file = tmp_path / "settings.txt"
+    env_file.write_text(ENV_FILE, encoding="utf-8")
+    before = dict(os.environ)
+    assert ai.read_env_file(env_file) == {"GEMINI_API_KEY": "from-file", "ANTHROPIC_MODEL": "from-file-model"}
+    assert ai.read_settings(env_file) == {"GEMINI_API_KEY": "from-file", "ANTHROPIC_MODEL": "from-file-model"}
+    assert dict(os.environ) == before  # not the unlisted names, and not the listed ones either
+    for name in ("HTTPS_PROXY", "HTTP_PROXY", "PYTHONPATH", "ANTHROPIC_BASE_URL", "REQUESTS_CA_BUNDLE"):
+        assert os.environ.get(name) == before.get(name)
+    assert "GEMINI_API_KEY" not in os.environ
+    assert ai.read_env_file(tmp_path / "missing.txt") == {}
+
+
+def test_the_environment_wins_over_the_env_file(tmp_path, monkeypatch):
+    env_file = tmp_path / "settings.txt"
+    env_file.write_text(ENV_FILE, encoding="utf-8")
+    monkeypatch.setenv("ANTHROPIC_MODEL", "from-environment")
+    monkeypatch.setenv("GEMINI_API_KEY", "   ")  # blank in the environment counts as not set
+    assert ai.read_settings(env_file) == {"GEMINI_API_KEY": "from-file", "ANTHROPIC_MODEL": "from-environment"}
+
+
+def test_a_run_with_an_env_file_in_the_folder_uses_its_key_and_nothing_else(tmp_path, capsys, monkeypatch):
+    from tests.conftest import run_cli
+
+    (tmp_path / ".env").write_text(ENV_FILE.replace("GEMINI_MODEL=", "GEMINI_MODEL=some-newer-model"), encoding="utf-8")  # the tests run in tmp_path
+    before = dict(os.environ)
+    sent = {}
+    answer_with(monkeypatch, Reply({"candidates": [{"content": {"parts": [{"text": "- Spend went up."}]}}]}), sent)
+    code, out, err = run_cli(capsys, "build", "--google", SAMPLES / "google_ads.csv", "--enquiries", SAMPLES / "enquiries.csv", "--week-ending", "2026-10-18", "--out", "out", "--ai")
+    assert code == 0 and err == ""
+    assert sent["headers"]["x-goog-api-key"] == "from-file" and "/models/some-newer-model:generateContent" in sent["url"]
+    assert "Drafted by some-newer-model" in (tmp_path / "out" / "report.md").read_text(encoding="utf-8")
+    assert dict(os.environ) == before
+    assert "from-file" not in out + err
+
+
+BAD_MODEL_NAMES = ["../../v1beta/tunedModels/other", "gemini 3", "gemini-3.5-flash-lite:streamGenerateContent?alt=sse", "a/b", "model#x", "name\nx-extra: 1", "x" * 101, "caf" + chr(0xE9)]
+
+
+@pytest.mark.parametrize("bad", BAD_MODEL_NAMES)
+@pytest.mark.parametrize("key_name, model_name, default", [("GEMINI_API_KEY", "GEMINI_MODEL", "gemini-3.5-flash-lite"), ("ANTHROPIC_API_KEY", "ANTHROPIC_MODEL", "claude-opus-5-5")])
+def test_a_bad_model_name_is_turned_down_before_any_request(report, monkeypatch, bad, key_name, model_name, default):
+    monkeypatch.setenv(key_name, "test-key")
+    monkeypatch.setenv(model_name, bad)
+    notes = []
+    # requests.post is blocked by the fixture in conftest, so reaching it would fail this test.
+    assert ai.draft_what_changed(report, notes=notes) is None
+    assert notes == [f"AI draft skipped: {model_name} is not a model name. Use letters, digits, dots and hyphens only, for example {default}. The rule based bullets were used."]
+    assert bad not in notes[0]
+
+
+def test_a_bad_model_name_in_the_env_file_is_turned_down_too(report, tmp_path):
+    env_file = tmp_path / "settings.txt"
+    env_file.write_text("GEMINI_API_KEY=test-key\nGEMINI_MODEL=../other:generateContent\n", encoding="utf-8")
+    notes = []
+    assert ai.draft_what_changed(report, notes=notes, env_file=env_file) is None
+    assert notes[0].startswith("AI draft skipped: GEMINI_MODEL is not a model name.")
+
+
+def test_model_name_rule():
+    for good in ("claude-opus-5-5", "gemini-3.5-flash-lite", "gemini-2.5-flash-preview-09-2025", "A1"):
+        assert ai.valid_model_name(good)
+    for bad in BAD_MODEL_NAMES + ["", None, 5]:
+        assert not ai.valid_model_name(bad)
+
+
+@pytest.mark.parametrize("key_name", ["ANTHROPIC_API_KEY", "GEMINI_API_KEY"])
+def test_a_key_the_service_repeats_in_its_error_is_cut_out(report, monkeypatch, key_name):
+    monkeypatch.setenv(key_name, "secret-test-key-123")
+    answer_with(monkeypatch, Reply({"error": {"message": "API key secret-test-key-123 is not valid"}}, status=400, reason="Bad Request"))
+    notes = []
+    assert ai.draft_what_changed(report, notes=notes) is None
+    assert notes == ["AI draft skipped: HTTP 400: API key [key hidden] is not valid. The rule based bullets were used."]
+
+
+def test_a_key_never_reaches_the_screen_the_slides_or_the_markdown(tmp_path, capsys, monkeypatch):
+    from tests.conftest import run_cli, slide_texts
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "secret-test-key-123")
+    reply = {"model": "secret-test-key-123", "stop_reason": "end_turn", "content": [{"type": "text", "text": "- The key is secret-test-key-123."}]}
+    answer_with(monkeypatch, Reply(reply))
+    code, out, err = run_cli(capsys, "build", "--google", SAMPLES / "google_ads.csv", "--enquiries", SAMPLES / "enquiries.csv", "--week-ending", "2026-10-18", "--out", tmp_path, "--ai")
+    everything = out + err + (tmp_path / "report.md").read_text(encoding="utf-8") + "\n".join(slide_texts(tmp_path / "weekly-report-2026-10-18.pptx"))
+    assert code == 0 and "secret-test-key-123" not in everything and "The key is [key hidden]." in everything
+
+
+def test_an_odd_model_name_in_the_reply_is_not_put_on_the_slide(report, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    answer_with(monkeypatch, Reply({"modelVersion": "<b>not a model</b>", "candidates": [{"content": {"parts": [{"text": "- One."}]}}]}))
+    assert ai.draft_what_changed(report) == (["One."], "Drafted by gemini-3.5-flash-lite")
 
 
 def test_ai_draft_reaches_the_slide_and_the_markdown(tmp_path, capsys, monkeypatch):
